@@ -3,6 +3,7 @@ package com.pm.patientservices.service;
 import com.pm.patientservices.domain.Patient;
 import com.pm.patientservices.exception.DuplicatePatientException;
 import com.pm.patientservices.exception.PatientNotFoundException;
+import com.pm.patientservices.grpc.BillingServiceGrpcClient;
 import com.pm.patientservices.mapper.PatientMapper;
 import com.pm.patientservices.models.PatientCreateModel;
 import com.pm.patientservices.models.PatientModel;
@@ -18,6 +19,9 @@ public class PatientServiceImpl implements PatientService {
     @Autowired
     private PatientRepository patientRepository;
 
+    @Autowired
+    private BillingServiceGrpcClient billingServiceGrpcClient;
+
     @Override
     public List<PatientModel> getPatients() {
         List<Patient> patients = patientRepository.findAll();
@@ -31,7 +35,11 @@ public class PatientServiceImpl implements PatientService {
                 .ifPresent(p -> {
                     throw new DuplicatePatientException();
                 });
-        return PatientMapper.mapPatientModel(patientRepository.save(PatientMapper.mapPatient(patient,newPatient)));
+        newPatient = patientRepository.save(PatientMapper.mapPatient(patient,newPatient));
+
+        billingServiceGrpcClient.createBillingAccount(newPatient.getId().toString(),newPatient.getName(),newPatient.getEmail());
+
+        return PatientMapper.mapPatientModel(newPatient);
     }
 
     @Override
