@@ -4,6 +4,7 @@ import com.pm.patientservices.domain.Patient;
 import com.pm.patientservices.exception.DuplicatePatientException;
 import com.pm.patientservices.exception.PatientNotFoundException;
 import com.pm.patientservices.grpc.BillingServiceGrpcClient;
+import com.pm.patientservices.kafka.KafkaProducer;
 import com.pm.patientservices.mapper.PatientMapper;
 import com.pm.patientservices.models.PatientCreateModel;
 import com.pm.patientservices.models.PatientModel;
@@ -22,6 +23,9 @@ public class PatientServiceImpl implements PatientService {
     @Autowired
     private BillingServiceGrpcClient billingServiceGrpcClient;
 
+    @Autowired
+    private KafkaProducer kafkaProducer;
+
     @Override
     public List<PatientModel> getPatients() {
         List<Patient> patients = patientRepository.findAll();
@@ -38,6 +42,8 @@ public class PatientServiceImpl implements PatientService {
         newPatient = patientRepository.save(PatientMapper.mapPatient(patient,newPatient));
 
         billingServiceGrpcClient.createBillingAccount(newPatient.getId().toString(),newPatient.getName(),newPatient.getEmail());
+
+        kafkaProducer.sendEvent(newPatient);
 
         return PatientMapper.mapPatientModel(newPatient);
     }
